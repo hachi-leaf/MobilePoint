@@ -2,11 +2,11 @@
 
 [简体中文](README.md) · **English**
 
-MobilePoint detects keypoints in a grayscale image and computes a 256-dimensional descriptor for each point. You can match these descriptors across images to find corresponding locations. The network pairs a MobileNet backbone with separate detection and descriptor heads, following the SuperPoint design.
+MobilePoint is a lightweight local feature extractor built on MobileNet. It uses SuperPoint’s two-head architecture to detect keypoints and compute 256-dimensional descriptors from a single grayscale image.
 
 ## Models and downloads
 
-We evaluated all three models in PyTorch FP32 on the same 550 image pairs from 110 HPatches scenes. We resized each image to 640×448 and kept up to 500 keypoints.
+We evaluated all three models in PyTorch FP32 on the same 550 image pairs from 110 HPatches scenes. Each model processes one 640×448 image at a time. The evaluation script keeps up to 500 keypoints per image and matches descriptors across each pair using mutual nearest neighbors.
 
 | Model | Parameters | Match precision | Correct matches per pair | Downloads |
 |---|---:|---:|---:|---|
