@@ -2,19 +2,14 @@
 
 **简体中文** · [English](README.en.md)
 
-MobilePoint 是一个轻量级局部特征提取网络。它以 MobileNet 为主干，沿用 SuperPoint 的双头结构，从单张灰度图中提取关键点及其 256 维描述子。
+MobilePoint 是基于 MobileNet 的轻量级局部特征提取网络。它从**单张灰度图**中检测关键点，并为每个点生成一个 **256 维描述子**。
 
-## 模型与权重
+![MNv4 在摄影师、相机和三脚架上检测到关键点。右侧放大了相机边缘的一个点，并显示它的描述子。](data/images/keypoints.png)
 
-三款模型均使用 PyTorch FP32，在 HPatches 的 110 个场景、550 对图像上测试。输入尺寸为 640×448，每张图最多提取 500 个关键点。
+MNv4 检出了 500 个关键点，左图只圈出 36 个。<br>
+右图放大了相机边缘的点 **(405, 151)**。下方的 256 个色块就是它的描述子，每格对应一个数值。
 
-| 模型 | 参数量 | 匹配精确率 | 平均正确匹配数 / 图像对 | 下载 |
-|---|---:|---:|---:|---|
-| SuperPoint（原版） | 1,300,865 | 75.70% | 223.91 | [官方仓库](https://github.com/magicleap/SuperPointPretrainedNetwork) |
-| MobilePoint-MNv3 | **779,873** | 75.94% | 224.03 | [PyTorch](models/MobilePoint-MNv3/mobilepoint_mnv3_1x1x448x640.pt) · [ONNX](models/MobilePoint-MNv3/mobilepoint_mnv3_1x1x448x640.onnx) · [BIN](models/MobilePoint-MNv3/mobilepoint_mnv3_1x1x448x640.bin) |
-| MobilePoint-MNv4 | 923,353 | **77.08%** | **228.72** | [PyTorch](models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.pt) · [ONNX](models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.onnx) · [BIN](models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.bin) |
-
-SuperPoint 使用官方权重 `superpoint_v1.pth` 复测。仓库只提供 MobilePoint 权重。
+[提取关键点](#提取关键点) · [下载模型](#模型与权重) · [查看匹配效果](#匹配示例) · [微调](#微调)
 
 ## 提取关键点
 
@@ -22,28 +17,89 @@ SuperPoint 使用官方权重 `superpoint_v1.pth` 复测。仓库只提供 Mobil
 
 ```bash
 python -m pip install -r requirements.txt
-python detect.py --weights models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.onnx --source photo.jpg --output runs/detect
+python detect.py --weights models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.onnx --source data/images/camera.png --output runs/detect
 ```
 
-`detect.py` 支持 `.pt` 和 `.onnx`。上面的命令会生成关键点预览图 `runs/detect/photo.png`，并将特征保存到 `runs/detect/photo.npz`。
+打开 `runs/detect/camera.png` 查看全部关键点。要用自己的照片，把 `--source` 后的路径换掉即可。
+
+![左边是输入的灰度照片，右边是关键点得分热图。相机和三脚架轮廓处有许多亮点，天空和草地大部分区域较暗。](data/images/scores.png)
+
+右图越亮，关键点得分越高。为了看清细节，图中放大了亮点，未改变模型得分。
+
+<details>
+<summary>读取坐标、得分和描述子</summary>
 
 ```python
 import numpy as np
 
-with np.load('runs/detect/photo.npz') as f:
+with np.load('runs/detect/camera.npz') as f:
     xy = f['points_xy']             # (N, 2)
     scores = f['scores']            # (N,)
     descriptors = f['descriptors']  # (N, 256)
     xy_original = (xy + 0.5) * f['original_size_wh'] / f['image_size_wh'] - 0.5
 ```
 
-`xy` 是 640×448 图像上的像素坐标。`xy_original` 将坐标映射回原图，仅适用于直接缩放的情况。
+`xy` 是 640×448 图像上的像素坐标。`xy_original` 是原图坐标，换算公式仅适用于直接缩放的情况。
+
+</details>
+
+## 模型与权重
+
+`detect.py` 可直接使用 PyTorch 或 ONNX。下表是三款模型在同一批 HPatches 图像上的 PyTorch FP32 结果，共 110 个场景、550 对图像。
+
+| 模型 | 参数量 | 匹配精确率 | 每对平均正确匹配数 | 下载 |
+|---|---:|---:|---:|---|
+| SuperPoint（原版） | 1,300,865 | 75.70% | 223.91 | [官方仓库](https://github.com/magicleap/SuperPointPretrainedNetwork) |
+| MobilePoint-MNv3 | **779,873** | 75.94% | 224.03 | [PyTorch](models/MobilePoint-MNv3/mobilepoint_mnv3_1x1x448x640.pt) · [ONNX](models/MobilePoint-MNv3/mobilepoint_mnv3_1x1x448x640.onnx) · [BIN](models/MobilePoint-MNv3/mobilepoint_mnv3_1x1x448x640.bin) |
+| MobilePoint-MNv4 | 923,353 | **77.08%** | **228.72** | [PyTorch](models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.pt) · [ONNX](models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.onnx) · [BIN](models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.bin) |
+
+SuperPoint 使用官方权重 `superpoint_v1.pth` 复测。仓库只提供 MobilePoint 权重。
+
+## 匹配示例
+
+右图由左图做透视变换得到。MNv4 分别提取两张图的特征，再由[评测脚本](val.py)匹配描述子。
+
+![两幅图中有七条实线连接相同位置。唯一的虚线从左图的背景连到右图摄影师的头发，是一次错配。](data/images/matches.png)
+
+**● 实线**：匹配正确。**× 虚线**：匹配错误。<br>
+这对图像有 386 个匹配，其中 354 个正确。图中只画了 8 个，示例不计入 HPatches 成绩。
+
+### HPatches 分组结果
+
+每格为「匹配精确率 / 平均正确匹配数」。
+
+| 场景 | SuperPoint（原版） | MobilePoint-MNv3 | MobilePoint-MNv4 |
+|---|---:|---:|---:|
+| 光照变化，275 对 | 76.20% / 242.77 | 78.82% / 253.01 | **79.05% / 253.10** |
+| 视角变化，275 对 | **75.12% / 205.05** | 72.51% / 195.05 | 74.77% / 204.33 |
+
+<details>
+<summary>评测方法和复测命令</summary>
+
+每张图缩放到 640×448。非极大值抑制半径为 4 像素，去掉边缘 4 像素后，按得分最多保留 500 个点，不另设分数阈值。
+
+用余弦相似度匹配描述子，只保留互为最近邻的点对。匹配完成后，用真值单应矩阵计算正向投影误差，误差不超过 3 像素即为正确匹配。
+
+精确率按所有匹配汇总计算。平均正确匹配数包含匹配失败的图像对。
+
+[HPatches](https://github.com/hpatches/hpatches-dataset) 原有 116 个场景。评测排除了与 Oxford 重合的 5 个场景，以及和 `i_objects` 重复的 `i_table`。
+
+```bash
+python val.py --weights models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.pt --dataset hpatches --data /path/to/hpatches-sequences-release --output runs/hpatches.json
+python val.py --weights models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.onnx --dataset oxford --data /path/to/oxford
+```
+
+</details>
 
 ## 模型接口
 
-[MNv3](models/mobilepoint_mnv3.py) 取 MobileNetV3-Large 的前 7 个特征模块，输出 40 通道特征。[MNv4](models/mobilepoint_mnv4.py) 取 MobileNetV4-Conv-Large 下采样 8 倍后的特征，输出 96 通道。两版都用一层卷积将通道数调整到 128，再分别送入关键点检测头和描述子头。
+MobilePoint 沿用 SuperPoint 的双头结构。主干网络输出的特征图宽高是输入的 1/8，经 128 通道卷积后分别送入关键点检测头和描述子头。
 
-### PyTorch
+- [MNv3](models/mobilepoint_mnv3.py)：MobileNetV3-Large 前 7 个特征模块，输出 40 通道。
+- [MNv4](models/mobilepoint_mnv4.py)：MobileNetV4-Conv-Large 的前段，输出 96 通道。
+
+<details>
+<summary>用 PyTorch 提取单张图像的特征</summary>
 
 ```python
 import torch
@@ -52,7 +108,7 @@ from models import create_model, model_path
 
 arch = 'mnv4'  # 'mnv3' / 'mnv4'
 model = create_model(arch, weights=model_path(arch)).eval()
-gray, _ = read_image('photo.jpg')
+gray, _ = read_image('data/images/camera.png')
 image = torch.from_numpy(gray)[None, None].float() / 255
 with torch.inference_mode():
     semi, desc, raw_desc = model(image)
@@ -61,7 +117,10 @@ with torch.inference_mode():
 
 `semi` 是检测分数，`desc` 是逐格做过 L2 归一化的描述子，`raw_desc` 是归一化前的描述子。`decode` 从特征图中选出关键点，返回坐标、得分和对应的描述子。
 
-### ONNX
+</details>
+
+<details>
+<summary>导出 ONNX，查看输入输出和后处理</summary>
 
 ```bash
 python export.py --arch mnv4
@@ -77,37 +136,22 @@ python export.py --arch mnv4
 
 [后处理](detect.py) 对 `semi` 的 65 个通道做 softmax，去掉背景后重排为像素级得分图。对于未归一化的 `desc`，先逐格做 L2 归一化，再在 `(x/8−0.5, y/8−0.5)` 处双线性插值，最后对每个关键点的描述子做一次 L2 归一化。
 
-## 匹配评测
-
-表中数值为「匹配精确率 / 平均正确匹配数」。
-
-| HPatches 子集 | SuperPoint（原版） | MobilePoint-MNv3 | MobilePoint-MNv4 |
-|---|---:|---:|---:|
-| 光照变化，275 对 | 76.20% / 242.77 | 78.82% / 253.01 | **79.05% / 253.10** |
-| 视角变化，275 对 | **75.12% / 205.05** | 72.51% / 195.05 | 74.77% / 204.33 |
-
-[评测脚本](val.py) 对每张图独立提取特征。非极大值抑制半径为 4 像素，去掉边缘 4 像素后保留得分最高的 500 个点，不另设分数阈值。
-
-用余弦相似度匹配描述子，只保留互为最近邻的点对。匹配完成后，用真值单应矩阵计算正向投影误差，误差不超过 3 像素即为正确匹配。精确率按所有匹配汇总计算；平均正确匹配数包含匹配失败的图像对。
-
-[HPatches](https://github.com/hpatches/hpatches-dataset) 的 116 个场景中，5 个与 Oxford 重合，另有 `i_table` 与 `i_objects` 重复。评测排除这 5 个场景及 `i_table`。可用以下命令复测 MobilePoint：
-
-```bash
-python val.py --weights models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.pt --dataset hpatches --data /path/to/hpatches-sequences-release --output runs/hpatches.json
-python val.py --weights models/MobilePoint-MNv4/mobilepoint_mnv4_1x1x448x640.onnx --dataset oxford --data /path/to/oxford
-```
+</details>
 
 ## 微调
 
-`train.py` 从已发布的权重开始微调。配置文件记录了各阶段的超参数，脚本只执行最后一个阶段：[MNv3 的 `pinpoint`](data/hyps/hyp.mnv3.yaml) 或 [MNv4 的 `refine`](data/hyps/hyp.mnv4.yaml)。
+`train.py` 只执行最后一个微调阶段。各阶段的参数见 [MNv3 配置](data/hyps/hyp.mnv3.yaml) 和 [MNv4 配置](data/hyps/hyp.mnv4.yaml)。
 
-MNv4 默认使用仓库中的 MNv3 作为教师模型。只需一个包含 JPG 或 PNG 图像的目录，就能在 CPU 上试跑一步：
+<details>
+<summary>准备训练图像、选择教师模型和恢复训练</summary>
+
+MNv4 的 `refine` 阶段默认用仓库中的 MNv3 作为教师模型。用一个包含 JPG 或 PNG 图像的目录，在 CPU 上试跑一步：
 
 ```bash
 python train.py --arch mnv4 --data /path/to/images --steps 1 --batch-size 1 --workers 0 --device cpu --name quick
 ```
 
-微调 MNv3 需要另行准备 [rpautrat/SuperPoint](https://github.com/rpautrat/SuperPoint) 社区实现及 `weights/superpoint_v6_from_tf.pth`。`--teacher` 指向该项目的根目录。这个教师模型与表中的原版 SuperPoint 不同。
+MNv3 的 `pinpoint` 阶段需要 [rpautrat/SuperPoint](https://github.com/rpautrat/SuperPoint) 社区实现及 `weights/superpoint_v6_from_tf.pth`。`--teacher` 指向该项目的根目录。这个教师模型与表中的原版 SuperPoint 不同。
 
 ```bash
 python train.py --arch mnv4 --data /path/to/train2014 --val /path/to/val2017 --device cuda --name mnv4
@@ -118,9 +162,12 @@ python train.py --arch mnv3 --data /path/to/train2014 --val /path/to/val2017 --t
 
 权重保存在 `runs/train/<name>/weights/`。`last.pt` 包含 EMA 权重和优化器状态，启用验证后还会保存 `best.pt`。中断后用原配置加 `--resume` 继续训练，不要同时传入 `--weights`。恢复时会重新打乱图像顺序。
 
+</details>
+
 ## 参考与许可
 
 - 网络结构：[SuperPoint](https://arxiv.org/abs/1712.07629)、[MobileNetV3](https://arxiv.org/abs/1905.02244)、[MobileNetV4](https://arxiv.org/abs/2404.10518)
 - 主干初始化：[torchvision](https://github.com/pytorch/vision)、[timm](https://github.com/huggingface/pytorch-image-models)；训练图像：[COCO](https://cocodataset.org/)
+- [示例照片](data/images/camera.png)：Lav Varshney，[scikit-image `camera`](https://scikit-image.org/docs/stable/api/skimage.data.html#skimage.data.camera)，[CC0](https://creativecommons.org/publicdomain/zero/1.0/)，已裁剪。
 
 项目代码采用 [MIT 许可证](LICENSE)。第三方模型和数据集遵循各自的许可条款。
