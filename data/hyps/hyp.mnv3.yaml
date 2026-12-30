@@ -1,0 +1,130 @@
+# train.py uses pinpoint for fine-tuning. init names the historical parent,
+# not a file to load. Earlier stages and selected_step document the recipe.
+# teach and robust1 used second-round pseudo-labels and a frozen detector.
+arch: mnv3
+stages:
+  teach:
+    init: joint_epoch_8
+    steps: 1500
+    selected_step: 1500
+    interval: 500
+    batch: 16
+    lr: 0.0001
+    seed: 582
+    workers: 6
+    blur: true
+    kd: 1.0
+    hard: 0.4
+    sparse: 0.2
+    dense: 0.6
+    temperature: 0.08
+    patience: 5
+    ema: 0.995
+    ema_eval: true
+  robust1:
+    init: teach
+    steps: 0
+    selected_step: 30000
+    interval: 1500
+    batch: 16
+    lr: 0.00012
+    seed: 2947
+    workers: 6
+    blur: true
+    kd: 1.0
+    hard: 0.35
+    sparse: 0.25
+    dense: 0.5
+    temperature: 0.08
+    patience: 4
+    ema: 0.995
+    ema_eval: true
+  edge1:
+    init: robust1
+    steps: 3000
+    selected_step: 3000
+    interval: 500
+    seed: 7901
+    batch: 16
+    lr: 0.0001
+    workers: 6
+    temp: 0.065
+    sparse: 0.22
+    dense: 0.25
+    rep: 0.04
+    rel: 0.0
+    patience: 4
+    border: true
+  edgefull:
+    init: edge1
+    steps: 0
+    selected_step: 1200
+    interval: 1200
+    seed: 97937
+    batch: 16
+    lr: 0.00008
+    workers: 6
+    temp: 0.065
+    sparse: 0.22
+    dense: 0.25
+    rep: 0.04
+    rel: 0.0
+    patience: 4
+    border: true
+  all_align:
+    init: edgefull
+    steps: 3000
+    selected_step: 2400
+    interval: 600
+    seed: 1616
+    batch: 16
+    lr: 0.00007
+    workers: 6
+    temp: 0.065
+    sparse: 0.19
+    dense: 0.25
+    rep: 0.02
+    rel: 0.0
+    patience: 4
+    border: true
+    eq: 0.0
+    align: 0.075
+    det_only: false
+  localize:
+    init: all_align
+    steps: 4800
+    selected_step: 4800
+    interval: 800
+    seed: 9273
+    batch: 16
+    lr: 0.00008
+    workers: 6
+    temp: 0.05
+    sparse: 0.15
+    dense: 0.33
+    rep: 0.01
+    rel: 0.0
+    patience: 4
+    border: true
+    eq: 0.0
+    align: 0.28
+    det_only: false
+  pinpoint:
+    init: localize
+    steps: 0  # Validate until a plateau, or set --steps for a fixed budget.
+    selected_step: 36000
+    interval: 1500
+    seed: 14729
+    batch: 16
+    lr: 0.000095
+    workers: 6
+    temp: 0.05
+    sparse: 0.15
+    dense: 0.33
+    rep: 0.01
+    rel: 0.0
+    patience: 4
+    border: true
+    eq: 0.0
+    align: 0.38
+    det_only: false
