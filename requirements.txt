@@ -1,0 +1,8 @@
+# Choose a matching torch and torchvision pair for your CPU or CUDA runtime.
+torch>=2.6
+torchvision>=0.21
+numpy>=1.26
+opencv-python>=4.8
+PyYAML>=6.0
+onnx>=1.16
+onnxruntime>=1.18

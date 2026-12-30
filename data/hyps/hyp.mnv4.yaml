@@ -1,0 +1,78 @@
+# train.py uses refine for fine-tuning. init names the historical parent,
+# not a file to load. Earlier stages and selected_step document the recipe.
+# transfer started from a synthetic detector and the MNv3 descriptor head.
+# ordinary and tilt were parallel alternatives, not consecutive stages.
+arch: mnv4
+stages:
+  transfer:
+    init: synthetic_detector
+    warm: true
+    tilt: false
+    steps: 12000
+    selected_step: 8000
+    interval: 1000
+    patience: 5
+    batch: 16
+    seed: 374
+    workers: 6
+    lr: 0.00045
+    kd: 0.65
+    temp: 0.065
+    sparse: 0.18
+    dense: 0.2
+    align: 0.1
+    rep: 0.025
+  ordinary:
+    init: transfer
+    warm: false
+    tilt: false
+    steps: 4000
+    selected_step: 4000
+    interval: 800
+    patience: 5
+    batch: 16
+    seed: 6951
+    workers: 6
+    lr: 0.00019
+    kd: 0.24
+    temp: 0.055
+    sparse: 0.2
+    dense: 0.22
+    align: 0.29
+    rep: 0.015
+  tilt:
+    init: transfer
+    warm: false
+    tilt: true
+    steps: 4000
+    selected_step: 4000
+    interval: 800
+    patience: 5
+    batch: 16
+    seed: 6951
+    workers: 6
+    lr: 0.00019
+    kd: 0.24
+    temp: 0.055
+    sparse: 0.2
+    dense: 0.22
+    align: 0.29
+    rep: 0.015
+  refine:
+    init: ordinary
+    warm: false
+    tilt: false
+    steps: 0  # Validate until a plateau, or set --steps for a fixed budget.
+    selected_step: 10800
+    interval: 1200
+    patience: 4
+    batch: 16
+    seed: 12791
+    workers: 6
+    lr: 0.00016
+    kd: 0.14
+    temp: 0.055
+    sparse: 0.19
+    dense: 0.22
+    align: 0.38
+    rep: 0.012
